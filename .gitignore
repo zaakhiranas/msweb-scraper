@@ -1,0 +1,16 @@
+# Rust build output
+/target
+/dist
+*.part
+
+# local settings / test artefacts
+*.db
+*.db-wal
+*.db-shm
+/page.html
+
+# editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
