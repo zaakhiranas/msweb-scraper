@@ -148,7 +148,8 @@ fn sync(args: &[String]) -> Result<i32> {
     {
         let db = db::Db::open(&store::index_path())?;
         crawl::reindex_missing(&db, &root, &mut items, &prog);
-        let pruned = db.prune_missing(&root);
+        let planned: std::collections::HashSet<String> = items.iter().map(|p| p.url.clone()).collect();
+        let pruned = db.prune_missing(&root, &planned);
         if pruned > 0 {
             println!("pruned {pruned} index entries whose files are gone");
         }

@@ -171,11 +171,13 @@ impl Db {
 
     /// Drop index rows whose file no longer exists under `root`.
     /// Keeps the index honest after files are deleted outside the app.
-    pub fn prune_missing(&self, root: &std::path::Path) -> usize {
+    /// `keep` holds URLs that are queued for download right now — those must survive,
+    /// otherwise a prune during a running sync throws away rows for in-flight files.
+    pub fn prune_missing(&self, root: &std::path::Path, keep: &std::collections::HashSet<String>) -> usize {
         let gone: Vec<String> = self
             .all()
             .into_iter()
-            .filter(|r| !root.join(&r.rel_path).exists())
+            .filter(|r| !keep.contains(&r.url) && !root.join(&r.rel_path).exists())
             .map(|r| r.url)
             .collect();
         if gone.is_empty() {
@@ -283,7 +285,7 @@ mod tests {
         db.upsert(&rec("https://x/a.pdf", "A/Manual/2026-10-21-a.pdf", "h1")).unwrap();
         db.upsert(&rec("https://x/b.pdf", "A/Manual/2026-10-21-b.pdf", "h2")).unwrap();
 
-        assert_eq!(db.prune_missing(&dir), 1, "only the vanished file is dropped");
+        assert_eq!(db.prune_missing(&dir, &Default::default()), 1, "only the vanished file is dropped");
         assert_eq!(db.count(), 1);
         assert!(db.get("https://x/a.pdf").is_some(), "existing file is kept");
         assert!(db.get("https://x/b.pdf").is_none());
