@@ -169,6 +169,23 @@ impl Db {
         }
     }
 
+    /// Drop index rows whose file no longer exists under `root`.
+    /// Keeps the index honest after files are deleted outside the app.
+    pub fn prune_missing(&self, root: &std::path::Path) -> usize {
+        let gone: Vec<String> = self
+            .all()
+            .into_iter()
+            .filter(|r| !root.join(&r.rel_path).exists())
+            .map(|r| r.url)
+            .collect();
+        if gone.is_empty() {
+            return 0;
+        }
+        let Ok(conn) = self.conn.lock() else { return 0 };
+        let Ok(mut stmt) = conn.prepare("DELETE FROM documents WHERE url = ?1") else { return 0 };
+        gone.iter().filter(|url| stmt.execute([url.as_str()]).is_ok()).count()
+    }
+
     /// Wipe the index (files on disk are untouched). Returns rows removed.
     pub fn clear(&self) -> usize {
         let Ok(conn) = self.conn.lock() else { return 0 };
@@ -254,6 +271,24 @@ mod tests {
         assert_eq!(got.etag.as_deref(), Some("\"abc\""));
         assert_eq!(db.count(), 1);
         assert_eq!(db.total_bytes(), 120);
+    }
+
+    #[test]
+    fn prune_missing_drops_rows_whose_file_is_gone() {
+        let dir = std::env::temp_dir().join(format!("msweb-prune-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("A/Manual")).unwrap();
+        std::fs::write(dir.join("A/Manual/2026-10-21-a.pdf"), b"x").unwrap();
+
+        let db = Db::in_memory().unwrap();
+        db.upsert(&rec("https://x/a.pdf", "A/Manual/2026-10-21-a.pdf", "h1")).unwrap();
+        db.upsert(&rec("https://x/b.pdf", "A/Manual/2026-10-21-b.pdf", "h2")).unwrap();
+
+        assert_eq!(db.prune_missing(&dir), 1, "only the vanished file is dropped");
+        assert_eq!(db.count(), 1);
+        assert!(db.get("https://x/a.pdf").is_some(), "existing file is kept");
+        assert!(db.get("https://x/b.pdf").is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

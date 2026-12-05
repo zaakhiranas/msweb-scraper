@@ -249,6 +249,10 @@ impl App {
                     let root = PathBuf::from(&settings.output_dir);
                     let _ = std::fs::create_dir_all(&root);
                     crawl::reindex_missing(&db, &root, &mut items, &prog);
+                    let pruned = db.prune_missing(&root);
+                    if pruned > 0 {
+                        prog.say(format!("pruned {pruned} index entries whose files are gone"));
+                    }
                     prog.say(format!("plan ready: {} files", items.len()));
                     *plan.lock().unwrap() = items.clone();
                     if prog.cancelled() || items.is_empty() {
@@ -465,6 +469,13 @@ impl App {
                 if ui.small_button("Cancel").clicked() {
                     self.clear_confirm = false;
                 }
+            } else if ui
+                .small_button("Remove missing entries")
+                .on_hover_text("Drops index rows whose file is not on disk any more")
+                .clicked()
+            {
+                let n = self.db.prune_missing(std::path::Path::new(&self.settings.output_dir));
+                self.clear_msg = format!("{n} entries removed — files not on disk");
             } else if ui
                 .small_button("Clear database")
                 .on_hover_text("Empties the index (titles, dates, version history). Files on disk are kept."

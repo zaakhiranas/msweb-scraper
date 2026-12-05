@@ -133,6 +133,10 @@ fn sync(args: &[String]) -> Result<i32> {
     {
         let db = db::Db::open(&store::index_path())?;
         crawl::reindex_missing(&db, &root, &mut items, &prog);
+        let pruned = db.prune_missing(&root);
+        if pruned > 0 {
+            println!("pruned {pruned} index entries whose files are gone");
+        }
         // Keep titles current even when nothing is downloaded.
         for item in &items {
             db.set_title(&item.url, &item.title);
