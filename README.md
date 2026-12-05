@@ -5,6 +5,8 @@ Desktop app (Rust + egui) that signs in to `https://www.msweb.jp/msdroot/`, walk
 folder tree — with the site's own document titles, dates and an SQLite index that
 stops it re-downloading anything that has not changed.
 
+<img src="assets/icon-256.png" width="96" align="right" alt="app icon">
+
 ![Library](docs/screenshot-library.png)
 
 ```
@@ -23,6 +25,21 @@ Grab the binary for your system from the [latest release](../../releases/latest)
 
 Linux needs X11 (any desktop) and `zenity` for the folder picker.
 Windows uses the native folder dialog; nothing else to install.
+
+## Desktop icon and menu entry (Linux)
+
+```bash
+./scripts/install-desktop.sh          # binary -> ~/.local/bin, icon -> hicolor, menu entry
+```
+
+Installs `msweb-scraper` with its icon (rounded navy tile, document + download badge)
+into `~/.local/share/icons/hicolor/*/apps/` and a `.desktop` entry, so the app shows up
+in the application menu and window list under its own icon.
+
+The Windows `.exe` carries the same icon inside the binary (`build.rs` embeds
+`assets/icon.ico`), so Explorer and the taskbar show it without extra files.
+
+Regenerate the artwork at any size: `python3 scripts/make-icon.py` (needs Pillow).
 
 ## Verified against the live site
 

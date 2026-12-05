@@ -62,10 +62,25 @@ fn main() -> eframe::Result<()> {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 780.0])
             .with_min_inner_size([900.0, 560.0])
-            .with_title("MS-WEB document scraper"),
+            .with_title("MS-WEB document scraper")
+            .with_icon(window_icon())
+            .with_app_id("msweb-scraper"),
         ..Default::default()
     };
     eframe::run_native("msweb-scraper", options, Box::new(|cc| Ok(Box::new(app::App::new(cc)))))
+}
+
+/// Window/taskbar icon, decoded from the PNG that ships with the binary.
+pub(crate) fn window_icon() -> eframe::egui::IconData {
+    const PNG: &[u8] = include_bytes!("../assets/icon-256.png");
+    match image::load_from_memory(PNG) {
+        Ok(img) => {
+            let img = img.to_rgba8();
+            let (width, height) = img.dimensions();
+            eframe::egui::IconData { rgba: img.into_raw(), width, height }
+        }
+        Err(_) => eframe::egui::IconData { rgba: Vec::new(), width: 0, height: 0 },
+    }
 }
 
 fn probe(base: &str) -> Result<()> {
@@ -183,4 +198,16 @@ fn sync(args: &[String]) -> Result<i32> {
     );
     println!("saved under {}", root.display());
     Ok(if failed > 0 { 1 } else { 0 })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn window_icon_decodes_from_the_bundled_png() {
+        let icon = super::window_icon();
+        assert_eq!(icon.width, 256, "icon width");
+        assert_eq!(icon.height, 256, "icon height");
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4, "rgba buffer");
+        assert!(icon.rgba.chunks(4).any(|p| p[3] > 0), "not fully transparent");
+    }
 }

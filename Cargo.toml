@@ -19,6 +19,12 @@ percent-encoding = "2"
 rayon = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 sha2 = "0.10"
+# PNG decoder, used once at start-up to load the window icon.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# Embeds assets/icon.ico into the .exe (taskbar / Explorer icon).
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"
 
 # X11 backend only on Linux; Windows/macOS use their native windowing.
 [target.'cfg(target_os = "linux")'.dependencies]

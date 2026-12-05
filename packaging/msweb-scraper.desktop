@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=MS-WEB document scraper
+GenericName=Document downloader
+Comment=Sign in to MS-WEB and mirror JRC product documents into a folder tree
+Exec=msweb-scraper
+Icon=msweb-scraper
+Terminal=false
+Categories=Network;
+Keywords=msweb;jrc;documents;manual;download;
+StartupNotify=true
+StartupWMClass=msweb-scraper
