@@ -25,6 +25,21 @@ fn main() -> eframe::Result<()> {
             }
         });
     }
+    if args.iter().any(|a| a == "--clear-db") {
+        let path = store::index_path();
+        match db::Db::open(&path) {
+            Ok(db) => {
+                let removed = db.clear();
+                println!("cleared {removed} documents from {}", path.display());
+                println!("files on disk were not touched");
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("could not open {}: {e:#}", path.display());
+                std::process::exit(1);
+            }
+        }
+    }
     if args.iter().any(|a| a == "--sync") {
         std::process::exit(match sync(&args) {
             Ok(code) => code,

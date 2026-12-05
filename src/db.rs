@@ -169,6 +169,20 @@ impl Db {
         }
     }
 
+    /// Wipe the index (files on disk are untouched). Returns rows removed.
+    pub fn clear(&self) -> usize {
+        let Ok(conn) = self.conn.lock() else { return 0 };
+        // Count on the same guard: self.count() would take the lock again and deadlock.
+        let before: usize = conn
+            .query_row("SELECT COUNT(*) FROM documents", [], |r| r.get::<_, i64>(0))
+            .unwrap_or(0) as usize;
+        if conn.execute("DELETE FROM documents", []).is_err() {
+            return 0;
+        }
+        let _ = conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+        before
+    }
+
     /// rel_path -> (title, category), for the library views.
     pub fn meta(&self) -> std::collections::HashMap<String, (String, String)> {
         let mut out = std::collections::HashMap::new();
@@ -240,6 +254,18 @@ mod tests {
         assert_eq!(got.etag.as_deref(), Some("\"abc\""));
         assert_eq!(db.count(), 1);
         assert_eq!(db.total_bytes(), 120);
+    }
+
+    #[test]
+    fn clear_empties_the_index() {
+        let db = Db::in_memory().unwrap();
+        db.upsert(&rec("https://x/a.pdf", "A/Manual/2026-10-21-a.pdf", "h1")).unwrap();
+        db.upsert(&rec("https://x/b.pdf", "A/Manual/2026-10-21-b.pdf", "h2")).unwrap();
+        assert_eq!(db.count(), 2);
+        assert_eq!(db.clear(), 2, "reports how many rows went away");
+        assert_eq!(db.count(), 0);
+        assert!(db.get("https://x/a.pdf").is_none());
+        assert_eq!(db.clear(), 0, "clearing an empty index is harmless");
     }
 
     #[test]

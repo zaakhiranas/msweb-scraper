@@ -85,6 +85,9 @@ pub struct App {
     tree_gen: u64,
     /// Library filter: empty = show everything.
     filter_cats: std::collections::BTreeSet<String>,
+    /// Two-step confirmation for "Clear database".
+    clear_confirm: bool,
+    clear_msg: String,
     /// Flat file list, rebuilt only when the tree or the query changes.
     list_cache: Vec<(String, String, String, u64, PathBuf)>,
     list_key: (u64, String, String),
@@ -132,6 +135,8 @@ impl App {
             },
             tree_gen: 0,
             filter_cats: Default::default(),
+            clear_confirm: false,
+            clear_msg: String::new(),
             list_cache: Vec::new(),
             list_key: (u64::MAX, String::new(), String::new()),
             show_log: false,
@@ -446,6 +451,34 @@ impl App {
                 .small()
                 .color(faint_color(self.light)),
         );
+
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            if self.clear_confirm {
+                ui.label(RichText::new("Clear the index?").small().strong());
+                if ui.small_button("Yes, clear").clicked() {
+                    let removed = self.db.clear();
+                    self.clear_msg = format!("index cleared — {removed} documents removed");
+                    self.clear_confirm = false;
+                    self.refresh_disk_tree();
+                }
+                if ui.small_button("Cancel").clicked() {
+                    self.clear_confirm = false;
+                }
+            } else if ui
+                .small_button("Clear database")
+                .on_hover_text("Empties the index (titles, dates, version history). Files on disk are kept."
+                    .to_string()
+                    + " The next scan re-downloads everything.")
+                .clicked()
+            {
+                self.clear_msg.clear();
+                self.clear_confirm = true;
+            }
+            if !self.clear_msg.is_empty() {
+                ui.label(RichText::new(&self.clear_msg).small().color(faint_color(self.light)));
+            }
+        });
     }
 
     fn ui_tree(&mut self, ui: &mut egui::Ui) {
