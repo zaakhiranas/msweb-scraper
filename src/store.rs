@@ -110,23 +110,30 @@ pub fn default_output_dir() -> PathBuf {
 }
 
 /// Native folder chooser: Zenity on Linux, the Windows folder dialog on Windows.
+/// Windows: keep child processes from flashing a console window.
+/// (`CREATE_NO_WINDOW`; a no-op everywhere else.)
+#[cfg(windows)]
+fn quiet(mut cmd: std::process::Command) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+#[cfg(not(windows))]
+fn quiet(cmd: std::process::Command) -> std::process::Command {
+    cmd
+}
+
 pub fn pick_folder(start: &str) -> Option<String> {
     #[cfg(windows)]
     {
-        // Start in the folder that is currently configured.
-        let seed = start.replace('\'', "''");
-        let script = format!(
-            "Add-Type -AssemblyName System.Windows.Forms;\
-$d = New-Object System.Windows.Forms.FolderBrowserDialog;\
-if (Test-Path -LiteralPath '{seed}') {{ $d.SelectedPath = '{seed}' }};\
-if ($d.ShowDialog() -eq 'OK') {{ Write-Output $d.SelectedPath }}"
-        );
-        let out = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-STA", "-Command", &script])
-            .output()
-            .ok()?;
-        let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        return if text.is_empty() { None } else { Some(text) };
+        // Native IFileDialog: no PowerShell, no console window.
+        let mut dlg = rfd::FileDialog::new().set_title("Choose download folder");
+        if !start.is_empty() && std::path::Path::new(start).is_dir() {
+            dlg = dlg.set_directory(start);
+        }
+        dlg.pick_folder().map(|p| p.display().to_string())
     }
     #[cfg(not(windows))]
     {
@@ -141,7 +148,7 @@ fn pick_folder_zenity(start: &str) -> Option<String> {
     if !start.is_empty() {
         cmd.arg(format!("--filename={start}/"));
     }
-    let out = cmd.output().ok()?;
+    let out = quiet(cmd).output().ok()?;
     if !out.status.success() {
         return None;
     }
@@ -157,15 +164,15 @@ fn pick_folder_zenity(start: &str) -> Option<String> {
 pub fn open_path(path: &std::path::Path) {
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("cmd").args(["/C", "start", ""]).arg(path).spawn();
+        let _ = quiet(std::process::Command::new("cmd")).args(["/C", "start", ""]).arg(path).spawn();
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("open").arg(path).spawn();
+        let _ = quiet(std::process::Command::new("open")).arg(path).spawn();
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+        let _ = quiet(std::process::Command::new("xdg-open")).arg(path).spawn();
     }
 }
 
